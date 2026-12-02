@@ -121,7 +121,7 @@ pip install -e ".[dev]"
 pytest
 ```
 
-CI runs the tests on Python 3.9, 3.11 and 3.12 (GitHub Actions).
+CI runs the tests on Python 3.10, 3.11 and 3.12 (GitHub Actions).
 
 ## Roadmap
 
