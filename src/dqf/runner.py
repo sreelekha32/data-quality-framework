@@ -103,7 +103,7 @@ def _evaluate(rule: Rule, executor: Executor, now: datetime):
         missing = [c for c in p["columns"] if c.lower() not in actual]
         return len(missing), len(p["columns"]), None, (f"missing columns: {missing}" if missing else "all expected columns present")
 
-    failed = int(_scalar(executor, failing_rows_sql(rule)) or 0)
+    failed = int(_scalar(executor, failing_rows_sql(rule, executor.backslash_escapes)) or 0)
     total = int(_scalar(executor, total_sql(rule)) or 0)
     return failed, total, None, f"{failed} of {total} rows violate the rule"
 

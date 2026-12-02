@@ -3,7 +3,8 @@ from datetime import datetime, timezone
 
 import pytest
 
-from dqf import DataQualityError, load_config, run_suite
+from dqf import DataQualityError, SparkExecutor, load_config, run_suite
+from dqf.rules import sql_literal
 
 NOW = datetime(2026, 12, 2, 16, 0, 0, tzinfo=timezone.utc)  # 24h after the latest purchase
 
@@ -123,3 +124,31 @@ def test_summary_counts(executor):
         {"type": "row_count", "min": 1},
     ])
     assert res.summary() == {"pass": 2, "fail": 1, "error": 0}
+
+
+@pytest.mark.parametrize("value, standard, spark", [
+    ("it's", "'it''s'", r"'it\'s'"),
+    ("a\\b", r"'a\b'", r"'a\\b'"),
+])
+def test_string_literals_follow_the_sql_dialect(value, standard, spark):
+    assert sql_literal(value) == standard
+    assert sql_literal(value, backslash_escapes=True) == spark
+
+
+def test_spark_executor_sends_backslash_escaped_literals():
+    class FakeSpark:
+        def __init__(self):
+            self.statements = []
+
+        def sql(self, statement):
+            self.statements.append(statement)
+            return self
+
+        def collect(self):
+            return [(0,)]
+
+    spark = FakeSpark()
+    suite = load_config({"checks": [{"table": "t", "rules": [
+        {"type": "accepted_values", "column": "a", "values": ["it's"]}]}]})
+    run_suite(SparkExecutor(spark), suite)
+    assert r"'it\'s'" in spark.statements[0]

@@ -70,6 +70,15 @@ def _parse_rule(table: str, raw: Dict[str, Any], where: str) -> Rule:
     params = {k: v for k, v in raw.items() if k not in ("type", "severity", "max_failed_pct", "name")}
     where = f"{where} ({rtype})"
 
+    allowed = set(spec["required"]) | set(spec.get("any_of", []))
+    if spec["needs_column"]:
+        allowed.add("column")
+    if rtype == "unique":
+        allowed.add("columns")
+    unknown = sorted(str(k) for k in params if k not in allowed)
+    if unknown:
+        raise ConfigError(f"{where}: unknown key(s) {', '.join(unknown)}")
+
     if spec["needs_column"]:
         if rtype == "unique" and "columns" in params:
             cols = params["columns"]

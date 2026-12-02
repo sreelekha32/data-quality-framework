@@ -7,9 +7,9 @@ quality can be tracked over time.
 Built to run on the Silver layer of
 [databricks-medallion-lakehouse](https://github.com/sreelekha32/databricks-medallion-lakehouse).
 
-> **Status:** the engine and all rule types are covered by 34 passing unit tests that run against
-> SQLite (`pytest`). The Spark executor and Delta writer have **not yet been run on Databricks**;
-> results from that run will be added below.
+> **Status:** run on Databricks Free Edition (serverless). All 5 injected defect types were
+> detected with the exact expected counts, and the 14 checks on the clean Silver tables passed.
+> 39 unit tests run against SQLite (`pytest`).
 
 ## Why
 
@@ -83,19 +83,46 @@ Summary: 1 passed, 5 failed, 0 errored -> FAILED
 ## Proving it catches bad data (Databricks demo)
 
 [scripts/create_dirty_orders.sql](scripts/create_dirty_orders.sql) copies `silver_orders` into
-`dirty_orders` and injects known defects. Running `configs/olist_dirty_demo.yml` against it
-**should** report:
+`dirty_orders` and injects known defects (99,441 rows + 50 duplicates = 99,491):
 
-| Rule | Expected failing rows |
-|---|---|
-| `not_null:customer_id` | 25 |
-| `accepted_values:order_status` | 50 |
-| `delivered_after_purchase` | 25 |
-| `relationships:customer_id` | 25 |
-| `unique:order_id` | 100 (50 duplicated keys x 2 rows) |
+![Injected defects](docs/dirty-data-injected.png)
 
-Total rows: `silver_orders` + 50. *These are the expected values by construction; measured results
-from the Databricks run will replace this note.*
+Measured result of `configs/olist_dirty_demo.yml` against that table:
+
+| Rule | Expected failing rows | Measured |
+|---|---|---|
+| `not_null:customer_id` | 25 | 25 |
+| `accepted_values:order_status` | 50 | 50 |
+| `delivered_after_purchase` | 25 | 25 |
+| `relationships:customer_id` | 25 | 25 |
+| `unique:order_id` | 100 (50 duplicated keys x 2 rows) | 100 |
+
+![Dirty data report](docs/dirty-demo-report.png)
+
+## Results on the clean Silver tables
+
+`configs/olist_silver.yml`: 14 passed, 0 failed, 0 errored across `silver_orders` (99,441 rows),
+`silver_order_items` (112,650) and `silver_customers` (99,441).
+
+![Silver report](docs/silver-report.png)
+
+Each run is appended to the `dq_results` Delta table (19 rows after the first run of both suites):
+
+![Results table](docs/dq-results-table.png)
+
+## Tracking results over time
+
+Because every run is stored, quality can be charted per run. This is three runs of each suite:
+the dirty table fails the same 5 checks every time and the clean Silver tables pass all 14.
+
+```sql
+SELECT date_format(run_ts, 'HH:mm:ss') AS run_time, suite, COUNT(*) AS checks, status
+FROM workspace.olist.dq_results
+GROUP BY ALL
+ORDER BY run_time;
+```
+
+![Check results per run](docs/dq-trend.png)
 
 ## Design
 
@@ -125,7 +152,8 @@ CI runs the tests on Python 3.10, 3.11 and 3.12 (GitHub Actions).
 
 ## Roadmap
 
-- [ ] Run on Databricks and record measured results above
-- [ ] Trend query/dashboard over `dq_results`
+- [x] Run on Databricks and record measured results above
+- [x] Trend query and chart over `dq_results`
+- [ ] Dashboard over `dq_results`
 - [ ] Regex and statistical anomaly rules (row-count drift vs. previous run)
 - [ ] Package as a wheel for cluster libraries

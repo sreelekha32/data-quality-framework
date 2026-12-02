@@ -31,6 +31,8 @@ def test_valid_rule_parses_with_defaults():
     ({"type": "not_null", "column": "a", "severity": "fatal"}, "severity"),
     ({"type": "not_null", "column": "a", "max_failed_pct": 150}, "max_failed_pct"),
     ({"type": "expected_columns", "columns": []}, "non-empty"),
+    ({"type": "not_null", "column": "a", "sevrity": "warn"}, "unknown key.*sevrity"),
+    ({"type": "range", "column": "a", "min": 0, "max_failed_pc": 5}, "unknown key.*max_failed_pc"),
 ])
 def test_invalid_rules_are_rejected_with_a_clear_message(rule, text):
     with pytest.raises(ConfigError, match=text):

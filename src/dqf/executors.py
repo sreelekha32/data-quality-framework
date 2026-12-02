@@ -5,12 +5,16 @@ from typing import Any, List, Protocol, Sequence, Tuple
 
 
 class Executor(Protocol):
+    backslash_escapes: bool  # how string literals are escaped in this SQL dialect
+
     def query(self, sql: str) -> List[Tuple[Any, ...]]: ...
     def columns(self, table: str) -> List[str]: ...
 
 
 class SparkExecutor:
     """Runs checks on Databricks / Spark with spark.sql."""
+
+    backslash_escapes = True
 
     def __init__(self, spark):
         self.spark = spark
@@ -24,6 +28,8 @@ class SparkExecutor:
 
 class SqliteExecutor:
     """Runs checks on SQLite. Used by the test suite and for local demos."""
+
+    backslash_escapes = False
 
     def __init__(self, connection):
         self.conn = connection
