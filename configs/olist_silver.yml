@@ -1,0 +1,37 @@
+# Quality suite for the Silver layer of the Olist medallion pipeline
+# (see https://github.com/sreelekha32/databricks-medallion-lakehouse).
+suite: olist_silver
+checks:
+  - table: workspace.olist.silver_orders
+    rules:
+      - {type: not_null, column: order_id}
+      - {type: unique, column: order_id}
+      - {type: not_null, column: customer_id}
+      - type: accepted_values
+        column: order_status
+        values: [delivered, shipped, canceled, unavailable, invoiced, processing, created, approved]
+      - type: custom_sql
+        name: delivered_after_purchase
+        expression: "order_delivered_customer_ts IS NULL OR order_delivered_customer_ts >= order_purchase_ts"
+      - type: relationships
+        column: customer_id
+        to_table: workspace.olist.silver_customers
+        to_column: customer_id
+      - {type: row_count, min: 1}
+      - type: expected_columns
+        columns: [order_id, customer_id, order_status, order_purchase_ts]
+
+  - table: workspace.olist.silver_order_items
+    rules:
+      - {type: not_null, column: order_id}
+      - {type: range, column: price, min: 0}
+      - {type: range, column: freight_value, min: 0, severity: warn}
+      - type: relationships
+        column: order_id
+        to_table: workspace.olist.silver_orders
+        to_column: order_id
+
+  - table: workspace.olist.silver_customers
+    rules:
+      - {type: unique, column: customer_id}
+      - {type: not_null, column: customer_unique_id}

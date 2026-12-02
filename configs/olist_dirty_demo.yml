@@ -1,0 +1,18 @@
+# Same rules, pointed at workspace.olist.dirty_orders, a copy of silver_orders with
+# defects injected on purpose by scripts/create_dirty_orders.sql.
+suite: olist_dirty_demo
+checks:
+  - table: workspace.olist.dirty_orders
+    rules:
+      - {type: unique, column: order_id}
+      - {type: not_null, column: customer_id}
+      - type: accepted_values
+        column: order_status
+        values: [delivered, shipped, canceled, unavailable, invoiced, processing, created, approved]
+      - type: custom_sql
+        name: delivered_after_purchase
+        expression: "order_delivered_customer_ts IS NULL OR order_delivered_customer_ts >= order_purchase_ts"
+      - type: relationships
+        column: customer_id
+        to_table: workspace.olist.silver_customers
+        to_column: customer_id
